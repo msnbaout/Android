@@ -55,15 +55,18 @@ fun InspectionForm(task: InspectionTask, dao: InspectionRecordDao, onBack: () ->
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val remaining = MAX_PHOTOS - photos.size
+    val inspectorName by remember(context) { InspectorNameStore.observe(context) }
+        .collectAsState(initial = "未设置")
 
     fun addPhotos(sources: List<() -> InputStream?>) {
-        if (busy || remaining == 0 || sources.isEmpty()) return
+        // 拍照和相册共用同一入口：按当前表单里已有的照片数计算本次剩余名额。
+        val slots = (MAX_PHOTOS - photos.size).coerceAtLeast(0)
+        if (busy || slots == 0 || sources.isEmpty()) return
         busy = true
         scope.launch {
             try {
                 val imported = withContext(Dispatchers.IO) {
-                    // TODO 2: Calculate how many of the incoming sources fit in the remaining slots.
-                    val accepted = sources.take(0)
+                    val accepted = sources.take(slots)
                     accepted.mapNotNull { source ->
                         try {
                             savePhoto(context, source)
@@ -76,8 +79,8 @@ fun InspectionForm(task: InspectionTask, dao: InspectionRecordDao, onBack: () ->
                 }
                 photos = ArrayList(photos + imported)
                 message = when {
-                    imported.size < minOf(remaining, sources.size) -> "部分照片无法读取，请重试"
-                    sources.size > remaining -> "本次最多保存 3 张照片"
+                    imported.size < minOf(slots, sources.size) -> "部分照片无法读取，请重试"
+                    sources.size > slots -> "本次最多保存 3 张照片"
                     else -> null
                 }
             } finally {
@@ -90,9 +93,10 @@ fun InspectionForm(task: InspectionTask, dao: InspectionRecordDao, onBack: () ->
         if (allowed) cameraOpen = true else message = "请授予相机权限，或从相册选择照片"
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PHOTOS)) { uris: List<Uri> ->
-        // TODO 1: Convert selected content Uris to stream suppliers using ContentResolver.
-        // Route them through addPhotos, the same function used by the camera.
-        if (uris.isNotEmpty()) message = "请完成 TODO 1：导入相册照片"
+        // 相册返回的是 content:// URI，这里只登记“延迟打开”的输入流，真正读取和落盘交给 addPhotos。
+        if (uris.isNotEmpty()) {
+            addPhotos(uris.map { uri -> { context.contentResolver.openInputStream(uri) } })
+        }
     }
     val discard: () -> Unit = {
         if (!busy) {
@@ -159,9 +163,22 @@ fun InspectionForm(task: InspectionTask, dao: InspectionRecordDao, onBack: () ->
                 busy = true
                 scope.launch {
                     try {
-                        // TODO 3: Build an InspectionRecord with the current task and form fields.
-                        // Insert through the DAO and pass the returned record ID to onSaved.
-                        message = "请完成 TODO 3：保存巡检记录"
+                        // 照片字段沿用工程约定：多个文件名用换行分隔。
+                        val recordId = dao.insert(
+                            InspectionRecord(
+                                taskId = task.id,
+                                deviceName = task.deviceName,
+                                location = address.trim(),
+                                inspectorName = if (inspectorName == "未设置") "" else inspectorName,
+                                note = note.trim(),
+                                photoNames = photos.joinToString("\n"),
+                            )
+                        )
+                        if (recordId > 0) {
+                            onSaved(recordId)
+                        } else {
+                            message = "保存失败，请重试"
+                        }
                     } catch (error: CancellationException) {
                         throw error
                     } catch (_: Exception) {

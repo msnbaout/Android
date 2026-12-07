@@ -55,14 +55,14 @@ fun InspectionHistoryScreen(dao: InspectionRecordDao, onOpen: (Long) -> Unit) {
 
 @Composable
 fun InspectionDetailScreen(dao: InspectionRecordDao, id: Long, onBack: () -> Unit) {
-    // TODO 4: Observe the requested ID through the DAO and collect the Flow as Compose state.
-    val record: InspectionRecord? = null
+    // 按记录 ID 订阅 Room 的 Flow，数据库变化时详情会自动刷新。
+    val record by remember(dao, id) { dao.observeById(id) }.collectAsState(initial = null)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         PageHeading("巡检详情", onBack)
         val item = record
         if (item == null) {
-            Text("请完成 TODO 4：按记录 ID 加载详情")
+            Text("未找到该巡检记录")
         } else {
             Text(item.deviceName, style = MaterialTheme.typography.headlineSmall)
             Text("时间  ${item.recordedAt.formatTime("yyyy年M月d日 HH:mm")}")
