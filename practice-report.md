@@ -1,4 +1,4 @@
-# 实验七 教室设备巡检拍照与历史详情
+﻿# 实验七 教室设备巡检拍照与历史详情
 
 班级：软件工程创新班　姓名：黄博东　学号：202530224033　日期：2026-12-07
 
@@ -26,12 +26,13 @@
 
 ### 截图 A：保存前的巡检表单
 
-![保存前的巡检表单](docs/screenshots/exp7_form.png)
+![保存前的巡检表单](room-lab/docs/screenshots/exp7_form.png)
 
 ### 截图 B：重启 App 后从历史记录打开的详情
 
-![重启后的巡检详情](docs/screenshots/exp7_detail.png)
+![重启后的巡检详情](room-lab/docs/screenshots/exp7_detail.png)
 
 ## 思考题
 
 相册返回的 `content://` URI 只是系统给的一次性访问凭证，指向相册数据库中的原图，App 不能把它当文件路径长期保存。选好照片后，App 在协程里用 `ContentResolver` 打开输入流，把字节复制到私有目录 `filesDir/inspection-photos` 下，文件名用随机 UUID，这一步之后照片才真正属于 App。Room 记录里存的既不是 URI 也不是图片本身，而是这些私有文件的文件名（多张用换行分隔）；打开详情时按文件名拼出私有目录路径再解码显示，所以 App 重启、甚至相册原图被删，巡检照片仍然可见。
+
