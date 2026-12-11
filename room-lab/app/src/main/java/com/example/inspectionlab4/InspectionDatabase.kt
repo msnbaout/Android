@@ -4,21 +4,20 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.inspectionlab4.trip.InspectionTrip
+import com.example.inspectionlab4.trip.InspectionTripDao
+import com.example.inspectionlab4.trip.InspectionTripPoint
 
-@Database(entities = [InspectionRecord::class], version = 2, exportSchema = false)
+@Database(
+    entities = [InspectionRecord::class, InspectionTrip::class, InspectionTripPoint::class],
+    version = 2,
+    exportSchema = false,
+)
 abstract class InspectionDatabase : RoomDatabase() {
     abstract fun recordDao(): InspectionRecordDao
+    abstract fun tripDao(): InspectionTripDao
 
     companion object {
-        private val addInspectionDetails = object : Migration(1, 2) {
-            override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE inspection_records ADD COLUMN note TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE inspection_records ADD COLUMN photoNames TEXT NOT NULL DEFAULT ''")
-            }
-        }
-
         private var instance: InspectionDatabase? = null
 
         @Synchronized
@@ -27,7 +26,10 @@ abstract class InspectionDatabase : RoomDatabase() {
                 context.applicationContext,
                 InspectionDatabase::class.java,
                 "inspection.db",
-            ).addMigrations(addInspectionDetails).build().also { instance = it }
+            )
+                // 实验七数据库只有记录表；v2 增加了行程两张表，重建即可（课程演示数据可重新采集）
+                .fallbackToDestructiveMigration()
+                .build()
+                .also { instance = it }
     }
 }
-

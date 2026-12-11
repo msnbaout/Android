@@ -39,4 +39,3 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
-

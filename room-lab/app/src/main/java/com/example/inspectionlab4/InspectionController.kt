@@ -10,6 +10,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.UUID
 
+/** 设备查询的控制器：教室输入、加载、取消、成功/空数据/失败四种状态。 */
 class InspectionController(private val scope: CoroutineScope) {
     var state by mutableStateOf(InspectionUiState())
         private set
@@ -19,6 +20,13 @@ class InspectionController(private val scope: CoroutineScope) {
         private set
     private var job: Job? = null
     private var requestKey = ""
+
+    /** 教室输入框直接编辑；改动后回到初始状态，避免旧列表和新的教室不一致。 */
+    fun editRoom(value: String) {
+        if (state.phase == LoadPhase.LOADING) return
+        room = value.trim().uppercase()
+        if (state.phase != LoadPhase.INITIAL) state = InspectionUiState()
+    }
 
     fun selectRoom(value: String) {
         if (state.phase == LoadPhase.LOADING) return

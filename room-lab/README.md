@@ -1,47 +1,37 @@
-# Android 实践：从拍照取证到巡检历史
+# 校园巡检 App（room-lab）
 
-使用 JDK 21，并安装 Android SDK Platform 37。
+本目录包含课程实验与综合大作业使用的巡检 App 工程。当前 `big-project` 分支在实验七（拍照与历史详情）的基础上继续实现大作业：底部三栏导航（设备巡检 / 历史记录 / 当天行程）、设备查询与本地完成状态、照片导入（系统相机与相册，最多 3 张）、Room 历史与详情、GPS 连续定位与轨迹保存回看。
 
-## 联网查询与运行
+## 运行环境
 
-1. 在 `room-lab` 运行 `python backend/server.py`，在宿主机打开 `http://127.0.0.1:8765/health` 确认服务启动。
-2. 在 Android Studio 打开 `room-lab`，选择 Android 模拟器运行 `app`。首页输入 `A203`，点击「查询设备」。正常场景预期返回 8 台设备。用 `A204` 查询可核对 2 条结果。
-3. 从查询结果点开一台设备，核对设备名和地址，完成下方任务后按表单流程拍照并保存。
+- JDK 21，Android SDK Platform 37（compileSdk 37，minSdk 24）。
+- 教学后端：在本目录运行 `python backend/server.py`，宿主机打开 http://127.0.0.1:8765/health 应返回 `{"status": "ok"}`。
+- 模拟器通过 `10.0.2.2:8765` 访问后端（`app/src/main/res/xml/network_security_config.xml` 已放行该域名的明文 HTTP）。
 
-「打开本地示例设备」可用于离线调试表单。
+## 运行步骤
 
-## 四处 TODO 的位置与要求
+1. 启动后端 `python backend/server.py`；
+2. Android Studio 打开 `room-lab`，等待 Gradle 同步；
+3. 运行到模拟器，首页输入 `A203`，点击「查询设备」，返回 8 台设备；
+4. 点开一台设备，填写备注、添加照片（系统相机 / 相册，合计最多 3 张），保存后进入详情；
+5. 底部「历史记录」按天查看记录；「当天行程」授予定位权限后开始记录，结束并保存后可回看轨迹。
 
-在 Android Studio 打开 `room-lab` 后，可全局搜索 `TODO 1` 至 `TODO 4`。建议先补 TODO 2，再补 TODO 1、3、4，因为 App 内拍照和相册选图共用导入流程。
+## 代码结构
 
-### TODO 1 导入相册照片
+| 文件 | 职责 |
+| --- | --- |
+| MainActivity.kt | 入口、页面状态（tab / 选中任务 / 详情 ID）、定位权限与 GPS 采样 |
+| PatrolScreen.kt | 三栏底部导航、设备查询与列表、巡检员设置卡片 |
+| InspectionForm.kt | 巡检表单：照片导入（addPhotos 共用 3 张名额）、备注与地址、写入 Room |
+| InspectionCamera.kt | 系统相机拍照（TakePicture + FileProvider 临时文件） |
+| InspectionHistoryScreen.kt | 历史列表与详情（observeAll / observeById） |
+| InspectionRecord.kt / InspectionRecordDao.kt / InspectionDatabase.kt | Room 实体、DAO、数据库（记录 + 行程） |
+| trip/InspectionTrip.kt | 行程与轨迹点实体、DAO（@Transaction 保存）、GPS 采样与过滤 |
+| trip/TripScreen.kt / trip/TripSketch.kt | 当天行程页与轨迹示意（按经纬度等比缩绘） |
+| InspectorNameStore.kt | DataStore 保存巡检员姓名 |
+| InspectionNetwork.kt | OkHttp + 协程请求 `/api/tasks`，解析 JSON |
 
-- **位置**：[InspectionForm.kt 第 93 行](app/src/main/java/com/example/inspectionlab4/InspectionForm.kt#L93)，`picker` 的选图结果回调。
-- **补充内容**：收到选中的 URI 列表后，为每个 URI 提供一个可延迟打开的输入流。通过 `ContentResolver` 读取照片，并把这些输入交给已有的 `addPhotos`，由它统一处理照片数量和文件保存。取消选图时保留现有照片。
-- **验收**：先补完 TODO 2，从相册选两张后，表单出现两张缩略图，计数显示 `2 / 3`。
+## 分支说明
 
-### TODO 2 计算本次可接收的照片数
-
-- **位置**：[InspectionForm.kt 第 65 行](app/src/main/java/com/example/inspectionlab4/InspectionForm.kt#L65)，`addPhotos` 内的 `sources.take(0)` 占位。
-- **补充内容**：根据表单中已有的照片数计算剩余名额。只让本次输入中能放进剩余名额的照片进入已有的保存流程。拍照与相册合计最多 3 张。
-- **验收**：表单已有一张时，一次从相册选三张，最终仍只有三张。删除一张后可以再补一张。此处未完成时，拍照和相册照片都会被占位逻辑丢弃。
-
-### TODO 3 将巡检记录写入 Room
-
-- **位置**：[InspectionForm.kt 第 162 行](app/src/main/java/com/example/inspectionlab4/InspectionForm.kt#L162)，「保存巡检记录」按钮启动的协程内。
-- **补充内容**：使用当前任务的 ID 和设备名，以及表单中的地址、备注、巡检员和照片文件名，构造 `InspectionRecord`。照片字段沿用工程约定，以换行分隔文件名。调用 DAO 保存，成功取得新记录 ID 后，通过已有的 `onSaved` 回调进入对应详情。
-- **验收**：填写备注、修改地址并保存，历史列表增加一条记录。回到设备列表，同一任务显示「已完成」。详情内容的核对在 TODO 4 完成后进行。
-
-### TODO 4 按记录 ID 读取详情
-
-- **位置**：[InspectionHistoryScreen.kt 第 58 行](app/src/main/java/com/example/inspectionlab4/InspectionHistoryScreen.kt#L58)，`InspectionDetailScreen` 内固定为 `null` 的记录变量。
-- **补充内容**：使用传入的记录 ID 调用 `dao.observeById(id)`，把返回的 Flow 转为 Compose 状态，让已有详情界面渲染这条记录。沿用页面的空数据处理。
-- **验收**：重新启动 App，从历史列表打开刚保存的记录，核对设备、地址、备注和照片。若有多条记录，分别打开并确认详情与所点记录对应。
-
-工程已提供联网查询、相机权限和取景界面、照片文件保存工具、Room 表与 DAO、历史列表及导航。
-
-## 验收与提交
-
-1. App 内拍一张，再从相册选两张。尝试超过三张，确认最终显示三张。删除一张再补一张。
-2. 填写备注并修改地址，保存后核对详情。退出并重新打开 App，从历史列表再打开同一记录。
-3. 在个人 fork 中提交四处 TODO 的修改，并在仓库根目录的 `practice-report.md` 中附上两张截图。一张为保存前的三图表单，一张为重启后从历史打开的详情。用三五句话说明 URI、应用私有文件和 Room 记录之间的关系。
+- `room-photo-student`：实验七的起点工程；
+- `big-project`：综合大作业，在上面的基础上增加导航、轨迹等模块。

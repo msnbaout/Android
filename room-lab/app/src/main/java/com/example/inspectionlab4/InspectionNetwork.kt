@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-// Android官方模拟器中的10.0.2.2指向教师电脑的回环地址。
+// Android 官方模拟器里的 10.0.2.2 指向电脑上的 127.0.0.1；真机调试改成电脑的局域网 IP。
 private const val BASE_URL = "http://10.0.2.2:8765"
 private val client = OkHttpClient.Builder()
     .connectTimeout(5, TimeUnit.SECONDS)
@@ -32,7 +32,7 @@ suspend fun loadInspectionTasks(
         .addQueryParameter("key", requestKey).build()
     val body = awaitBody(Request.Builder().url(url).build())
     val root = JSONObject(body)
-    check(root.getString("room") == room) { "响应实验室与请求不一致" }
+    check(root.getString("room") == room) { "响应教室与请求不一致" }
     val array = root.getJSONArray("tasks")
     List(array.length()) { index ->
         val item = array.getJSONObject(index)
@@ -43,7 +43,7 @@ suspend fun loadInspectionTasks(
     }
 }
 
-// 教师提供的桥接代码：取消协程时，同时取消OkHttp Call。
+// 取消协程时同时取消 OkHttp Call，避免离开页面后旧结果回写。
 private suspend fun awaitBody(request: Request): String =
     suspendCancellableCoroutine { continuation ->
         val call = client.newCall(request)

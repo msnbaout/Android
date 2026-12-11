@@ -13,7 +13,7 @@ private val INSPECTOR_NAME_KEY = stringPreferencesKey("inspector_name")
 object InspectorNameStore {
     fun observe(context: Context): Flow<String> =
         context.inspectionSettings.data.map { preferences ->
-            preferences[INSPECTOR_NAME_KEY] ?: "未设置"
+            preferences[INSPECTOR_NAME_KEY] ?: ""
         }
 
     suspend fun save(context: Context, name: String) {
