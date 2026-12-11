@@ -11,6 +11,11 @@
     <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <!-- 高德 Key 由 gradle 从 local.properties 注入；未配置时为空，不影响运行 -->
+    <meta-data
+        android:name="com.amap.api.v2.apikey"
+        android:value="${amapApiKey}" />
+
     <application
         android:label="校园巡检"
         android:networkSecurityConfig="@xml/network_security_config"

@@ -5,6 +5,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -38,6 +42,8 @@ fun TripScreen(
     onOpenLocationSettings: () -> Unit,
 ) {
     val viewing = selectedTripId != null
+    val amapAvailable = AmapAvailability.enabled()
+    var useMap by remember { mutableStateOf(false) }
     val points: List<InspectionTripPoint> = if (viewing) {
         storedPoints
     } else {
@@ -62,7 +68,16 @@ fun TripScreen(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically) {
-            Text("轨迹示意", style = MaterialTheme.typography.titleMedium)
+            if (amapAvailable) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selected = !useMap, onClick = { useMap = false },
+                        label = { Text("轨迹示意") }, modifier = Modifier.testTag("viewSketch"))
+                    FilterChip(selected = useMap, onClick = { useMap = true },
+                        label = { Text("高德底图") }, modifier = Modifier.testTag("viewMap"))
+                }
+            } else {
+                Text("轨迹示意", style = MaterialTheme.typography.titleMedium)
+            }
             if (viewing) {
                 TextButton(onClick = onBackToLive, modifier = Modifier.testTag("backToLive")) {
                     Text("返回实时轨迹")
@@ -83,6 +98,8 @@ fun TripScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            } else if (amapAvailable && useMap) {
+                AmapTrack(points, Modifier.fillMaxSize().testTag("tripMap"))
             } else {
                 TripSketch(points, Modifier.fillMaxSize().testTag("tripSketch"), fit = viewing)
             }
